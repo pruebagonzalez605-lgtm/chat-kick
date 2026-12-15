@@ -79,7 +79,6 @@
       transition: border-color 0.15s;
     }
     .field:focus { border-color: var(--kick); }
-    .field.small { flex: none; width: 5.5rem; padding: 0.45rem 0.6rem; font-size: 14px; }
     .field.mono { font: 13px ui-monospace, Consolas, monospace; color: var(--kick); background: var(--bg-dark); }
 
     .btn {
@@ -109,26 +108,6 @@
     #link-container { display: none; gap: 0.4rem; }
     #link-container.visible { display: grid; }
 
-    details.options summary {
-      cursor: pointer;
-      color: var(--muted);
-      font-size: 14px;
-      user-select: none;
-    }
-    details.options summary:hover { color: var(--text); }
-    .options-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 0.5rem 1rem;
-      margin-top: 0.6rem;
-      font-size: 14px;
-    }
-    .opt { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; color: var(--text); }
-    .opt.check { justify-content: flex-start; cursor: pointer; }
-    .opt input[type="checkbox"] { accent-color: var(--kick); width: 16px; height: 16px; margin: 0; }
-    .opt .hint { color: var(--muted); font-size: 12px; }
-    .opt.wide { grid-column: 1 / -1; }
-    .opt.wide .field { flex: 1; width: auto; }
 
     /* ===================== CHAT ===================== */
     #chat {
@@ -184,9 +163,6 @@
       -webkit-background-clip: text;
       background-clip: text;
       -webkit-text-fill-color: transparent;
-      color: transparent;
-      background-size: cover;
-      background-position: center center;
     }
 
     .text {
@@ -240,21 +216,6 @@
           <button id="load-chat-btn" class="btn primary">Cargar chat</button>
         </div>
         <div id="status-message" role="status" aria-live="polite"></div>
-
-        <details class="options">
-          <summary>Opciones del overlay</summary>
-          <div class="options-grid">
-            <label class="opt">Máx. mensajes <input type="number" id="opt-max" class="field small" min="20" max="500" placeholder="80"></label>
-            <label class="opt">Ocultar tras (s) <input type="number" id="opt-hide" class="field small" min="0" max="3600" placeholder="nunca"></label>
-            <label class="opt">Tamaño letra (px) <input type="number" id="opt-size" class="field small" min="10" max="60" placeholder="auto"></label>
-            <label class="opt">Historial (páginas) <input type="number" id="opt-history" class="field small" min="0" max="3" placeholder="1"></label>
-            <label class="opt check"><input type="checkbox" id="opt-anchor"> Mensajes desde abajo</label>
-            <label class="opt check"><input type="checkbox" id="opt-nocmd"> Ocultar comandos (!algo)</label>
-            <label class="opt check"><input type="checkbox" id="opt-nobots"> Ocultar bots</label>
-            <label class="opt check"><input type="checkbox" id="opt-paints" checked> Paints de 7TV</label>
-            <label class="opt wide">Ignorar usuarios <input type="text" id="opt-ignore" class="field small" placeholder="usuario1, usuario2" spellcheck="false"></label>
-          </div>
-        </details>
 
         <div id="link-container">
           <span class="label">Link para OBS (fuente de navegador)</span>
@@ -737,8 +698,6 @@
     paints: {},
     entitlements: {}
   };
-  const injected7TVPaintClasses = new Set();
-  const injected7TVPaintOverlays = {};
   const SEVENTV_USER_CACHE_TTL = 10 * 60 * 1000;
   const seventvInflight = {};
   let local7TVProxyOk = true;
@@ -906,14 +865,9 @@
   }
 
   function get7TVAssetUrl(asset) {
-    if (asset?.images?.length) {
-      return normalize7TVUrl(
-        asset.images.find(img => img.mime === "image/webp" && img.scale >= 2)?.url
-        || asset.images.find(img => img.mime === "image/webp")?.url
-        || asset.images.find(img => img.scale >= 2)?.url
-        || asset.images[0]?.url
-      );
-    }
+    // Misma elección que en los paints: versión animada si existe (antes el badge salía estático)
+    const withUrl = (asset?.images || []).filter(img => img?.url);
+    if (withUrl.length) return get7TVPaintImageUrl({ images: withUrl });
 
     const directUrl = asset?.url || asset?.image_url || asset?.icon_url;
     if (directUrl) return normalize7TVUrl(directUrl);
@@ -928,25 +882,21 @@
     return "";
   }
 
+  // Imagen de una capa de paint. 7TV publica cada escala en versión estática ("_static") y
+  // animada (frameCount > 1) con el MISMO tamaño: la animada es un WebP/AVIF animado normal,
+  // no una tira de fotogramas. Se prefiere la animada, en WebP (lo soporta cualquier OBS), a 2x.
   function get7TVPaintImageUrl(asset) {
-    const images = asset?.images || asset?.image?.images || [];
+    const images = (asset?.images || asset?.image?.images || []).filter(img => img?.url);
     if (images.length) {
-      // Prioridad: animated avif/gif > webp > cualquier formato; escala 2x preferida
-      return normalize7TVUrl(
-        images.find(img => (img.mime === "image/avif" || img.mime === "image/gif") && img.frameCount > 1 && img.scale >= 2)?.url
-        || images.find(img => (img.mime === "image/avif" || img.mime === "image/gif") && img.frameCount > 1)?.url
-        || images.find(img => img.mime === "image/avif" && img.scale >= 2)?.url
-        || images.find(img => img.mime === "image/avif")?.url
-        || images.find(img => img.mime === "image/webp" && img.scale >= 4 && !img.url.includes("_static"))?.url
-        || images.find(img => img.mime === "image/webp" && !img.url.includes("_static"))?.url
-        || images.find(img => img.mime === "image/gif" && img.scale >= 4)?.url
-        || images.find(img => img.mime === "image/gif")?.url
-        || images.find(img => img.scale >= 4 && !img.url.includes("_static"))?.url
-        || images.find(img => !img.url.includes("_static"))?.url
-        || images.find(img => img.mime === "image/webp" && img.scale >= 4)?.url
-        || images.find(img => img.mime === "image/webp")?.url
-        || images[0]?.url
-      );
+      const hasStaticNames = images.some(img => img.url.includes("_static"));
+      const isAnimated = img => img.frameCount > 1 || (img.frameCount == null && hasStaticNames && !img.url.includes("_static"));
+      const mimeRank = { "image/webp": 0, "image/avif": 1, "image/png": 2, "image/gif": 3 };
+      const best = images.slice().sort((a, b) =>
+        (isAnimated(b) - isAnimated(a))
+        || ((mimeRank[a.mime] ?? 9) - (mimeRank[b.mime] ?? 9))
+        || (Math.abs((a.scale || 1) - 2) - Math.abs((b.scale || 1) - 2))
+      )[0];
+      return normalize7TVUrl(best.url);
     }
 
     const directUrl = asset?.image_url
@@ -977,6 +927,7 @@
     }
 
     if (paint?.gradient) return [{ gradient: paint.gradient }];
+    if (paint?.function) return [{ gradient: paint }];   // formato v2/v3 plano
     if (paint?.image || paint?.image_url || paint?.imageUrl || paint?.url) return [paint];
 
     return [];
@@ -1127,6 +1078,23 @@
     }
   `;
 
+  // Campos completos de un paint en la API v4 (incluye frameCount para distinguir animados).
+  const SEVENTV_PAINT_DATA_FIELDS = `
+    data {
+      layers {
+        id opacity
+        ty {
+          __typename
+          ... on PaintLayerTypeSingleColor { color { hex r g b a } }
+          ... on PaintLayerTypeLinearGradient { angle repeating stops { at color { hex r g b a } } }
+          ... on PaintLayerTypeRadialGradient { repeating shape stops { at color { hex r g b a } } }
+          ... on PaintLayerTypeImage { images { url scale mime frameCount } }
+        }
+      }
+      shadows { color { hex r g b a } offsetX offsetY blur }
+    }`;
+  const SEVENTV_V4_PAINTS_QUERY = `query { paints { paints { id name ${SEVENTV_PAINT_DATA_FIELDS} } } }`;
+
   async function fetch7TVGlobalPaintsFrom7Database() {
     const url = "https://7database.com/api/api.php?paints";
     const data = await raceFetch(url);
@@ -1135,56 +1103,28 @@
     return paints;
   }
 
-  // ============ PAINTS ESTÁTICOS (fallback / cache local) ============
-  const STATIC_PAINTS = {
-    "01KB62BXZVZGP6E9XHAS25ZQCX": {
-      id: "01KB62BXZVZGP6E9XHAS25ZQCX",
-      name: "Little Elf",
-      data: {
-        layers: [
-          {
-            id: "01KB67CJMEAN70ZCPS6G3ZB12A",
-            opacity: 1,
-            ty: {
-              __typename: "PaintLayerTypeImage",
-              images: [
-                {
-                  url: "https://cdn.7tv.app/paint/01KB62BXZVZGP6E9XHAS25ZQCX/layer/01KB67CJMEAN70ZCPS6G3ZB12A/1x.avif",
-                  scale: 1,
-                  mime: "image/avif",
-                  frameCount: 12
-                },
-                {
-                  url: "https://cdn.7tv.app/paint/01KB62BXZVZGP6E9XHAS25ZQCX/layer/01KB67CJMEAN70ZCPS6G3ZB12A/2x.avif",
-                  scale: 2,
-                  mime: "image/avif",
-                  frameCount: 12
-                }
-              ]
-            }
-          }
-        ],
-        shadows: [
-          { color: { hex: "#235C23FF", r: 35, g: 92, b: 35, a: 255 }, offsetX: 0, offsetY: 0, blur: 2 },
-          { color: { hex: "#050505FF", r: 5,  g: 5,  b: 5,  a: 255 }, offsetX: 0, offsetY: 0, blur: 1 }
-        ]
-      }
-    }
-  };
+  // Lista canónica de paints (id -> datos completos), sacada de la API v4 de 7TV.
+  // Completa los paints que llegan a medias (solo el id) desde la API v3 o los eventos en vivo.
+  // (Antes había una copia fija de "Little Elf" que ya no coincidía con 7TV.)
+  let seventvPaintsById = null;
 
   async function fetch7TVGlobalPaints() {
     if (!seventvGlobalPaintsPromise) {
       seventvGlobalPaintsPromise = (async () => {
         let paints = [];
-
-        // Fuente primaria: 7database.com (más rápido, sin GraphQL)
         try {
-          paints = await fetch7TVGlobalPaintsFrom7Database();
+          const data = await fetch7TVGraphQL(SEVENTV_V4_PAINTS_QUERY, {});
+          paints = data?.paints?.paints || [];
+          if (!paints.length) throw new Error("7TV v4: lista de paints vacía");
         } catch (err) {
-          console.warn("7database paints fallback a 7TV GraphQL:", err);
-          // Fallback: GraphQL oficial de 7TV
-          const data = await fetch7TVV3GraphQL(SEVENTV_GLOBAL_PAINTS_QUERY);
-          paints = data?.cosmetics?.paints || [];
+          console.warn("7TV v4 paints no disponible, probando 7database:", err);
+          try {
+            paints = await fetch7TVGlobalPaintsFrom7Database();
+          } catch (err2) {
+            console.warn("7database paints no disponible, probando 7TV v3:", err2);
+            const data = await fetch7TVV3GraphQL(SEVENTV_GLOBAL_PAINTS_QUERY);
+            paints = data?.cosmetics?.paints || [];
+          }
         }
 
         seventvPaintUsersById = {};
@@ -1194,9 +1134,8 @@
           });
         });
 
-        // Mezclar paints estáticos: los dinámicos tienen prioridad, los estáticos llenan los huecos
-        const dynamicById = Object.fromEntries(paints.map(p => [p.id, p]));
-        return { ...STATIC_PAINTS, ...dynamicById };
+        seventvPaintsById = Object.fromEntries(paints.filter(p => p?.id).map(p => [p.id, p]));
+        return seventvPaintsById;
       })().catch(err => {
         seventvGlobalPaintsPromise = null;
         throw err;
@@ -1206,17 +1145,21 @@
     return seventvGlobalPaintsPromise;
   }
 
+  // Devuelve el paint con sus datos completos si la lista canónica ya cargó.
+  function resolve7TVPaint(paint) {
+    if (!paint?.id || !seventvPaintsById) return paint || null;
+    const full = seventvPaintsById[paint.id];
+    return full ? { ...paint, ...full } : paint;
+  }
+
   async function enrich7TVPaintFromGlobal(paint) {
     if (!paint?.id) return paint || null;
-
     try {
-      const paintsById = await fetch7TVGlobalPaints();
-      const globalPaint = paintsById[paint.id];
-      return globalPaint ? { ...paint, ...globalPaint } : paint;
+      await fetch7TVGlobalPaints();
     } catch (err) {
       console.warn("7TV global paints failed:", err);
-      return paint;
     }
+    return resolve7TVPaint(paint);
   }
 
   function sevenTVIntToRGBA(value) {
@@ -1390,62 +1333,23 @@
     };
   }
 
-  const SEVENTV_USER_STYLE_QUERY = `
-    query($platformId: String!, $username: String!) {
-      byConnection: users {
-        userByConnection(platform: KICK, platformId: $platformId) {
-          id
-          mainConnection { platform platformId platformUsername }
-          style {
-            activePaint {
-              id name
-              data {
-                layers {
-                  id opacity
-                  ty {
-                    __typename
-                    ... on PaintLayerTypeSingleColor { color { hex r g b a } }
-                    ... on PaintLayerTypeLinearGradient { angle repeating stops { at color { hex r g b a } } }
-                    ... on PaintLayerTypeRadialGradient { repeating shape stops { at color { hex r g b a } } }
-                    ... on PaintLayerTypeImage { images { url scale mime } }
-                  }
-                }
-                shadows { color { hex r g b a } offsetX offsetY blur }
-              }
-            }
-            activeBadge { id name images { url scale mime } }
-          }
-        }
-      }
-      bySearch: users {
-        search(query: $username, page: 1, perPage: 5) {
-          items {
-            id
-            mainConnection { platform platformId platformUsername }
-            style {
-              activePaint {
-                id name
-                data {
-                  layers {
-                    id opacity
-                    ty {
-                      __typename
-                      ... on PaintLayerTypeSingleColor { color { hex r g b a } }
-                      ... on PaintLayerTypeLinearGradient { angle repeating stops { at color { hex r g b a } } }
-                      ... on PaintLayerTypeRadialGradient { repeating shape stops { at color { hex r g b a } } }
-                      ... on PaintLayerTypeImage { images { url scale mime } }
-                    }
-                  }
-                  shadows { color { hex r g b a } offsetX offsetY blur }
-                }
-              }
-              activeBadge { id name images { url scale mime } }
-            }
-          }
-        }
-      }
-    }
-  `;
+  const SEVENTV_USER_STYLE_FIELDS = `
+    id
+    mainConnection { platform platformId platformUsername }
+    style {
+      activePaint { id name ${SEVENTV_PAINT_DATA_FIELDS} }
+      activeBadge { id name images { url scale mime frameCount } }
+    }`;
+  // Con el id de Kick se consulta la conexión exacta. La búsqueda por nombre (difusa y más
+  // pesada) solo se usa si no hay id. Antes se hacían las dos en cada consulta.
+  const SEVENTV_USER_BY_CONNECTION_QUERY = `
+    query($platformId: String!) {
+      byConnection: users { userByConnection(platform: KICK, platformId: $platformId) { ${SEVENTV_USER_STYLE_FIELDS} } }
+    }`;
+  const SEVENTV_USER_SEARCH_QUERY = `
+    query($username: String!) {
+      bySearch: users { search(query: $username, page: 1, perPage: 5) { items { ${SEVENTV_USER_STYLE_FIELDS} } } }
+    }`;
 
   function normalize7TVGraphQLUser(data, kickUserId, username) {
     const exact = data?.byConnection?.userByConnection;
@@ -1501,40 +1405,33 @@
     }
     if (!kickUserId && !normalizedUsername) return entitlementCosmetics || null;
 
-    if (username) {
-      try {
-        const data = await fetch7TVGraphQL(SEVENTV_USER_STYLE_QUERY, {
-          platformId: String(kickUserId || ""),
-          username
-        });
-        const cosmetics = normalize7TVGraphQLUser(data, kickUserId, username);
-        if (cosmetics?.paint || cosmetics?.badges?.length) {
-          cosmetics.paint = await enrich7TVPaintFromGlobal(cosmetics.paint);
-          const merged = merge7TVCosmetics(entitlementCosmetics, cosmetics);
-          seventvUserCache[cacheKey] = { value: merged, time: Date.now() };
-          return merged;
-        }
-      } catch (err) {
-        console.warn("7TV v4 fallback failed:", username, err);
-      }
+    const remember = value => {
+      seventvUserCache[cacheKey] = { value, time: Date.now() };
+      return merge7TVCosmetics(entitlementCosmetics, value);
+    };
+
+    // 1) API v4: trae el paint completo. Si responde, se le cree aunque el usuario no tenga
+    //    paint (antes se volvía a preguntar a la v3 y salía un 404 por cada usuario sin 7TV).
+    try {
+      const data = kickUserId
+        ? await fetch7TVGraphQL(SEVENTV_USER_BY_CONNECTION_QUERY, { platformId: String(kickUserId) })
+        : await fetch7TVGraphQL(SEVENTV_USER_SEARCH_QUERY, { username });
+      const cosmetics = normalize7TVGraphQLUser(data, kickUserId, username);
+      if (cosmetics) cosmetics.paint = resolve7TVPaint(cosmetics.paint);
+      return remember(cosmetics);
+    } catch (err) {
+      if (DEBUG) console.warn("7TV v4 falló, probando v3:", username, err);
     }
 
+    // 2) API v3 (respaldo): solo trae el id del paint; los datos salen de la lista global.
+    if (!kickUserId) return remember(null);
     try {
       const data = await fetchJSON(`https://7tv.io/v3/users/kick/${kickUserId}`);
-      if (!data?.user) {
-        throw new Error("7TV v3 user not found");
-      }
-      const cosmetics = {
-        paint: pickActive7TVPaint(data.user),
-        badges: pickActive7TVBadges(data.user)
-      };
-      cosmetics.paint = await enrich7TVPaintFromGlobal(cosmetics.paint);
-      const merged = merge7TVCosmetics(entitlementCosmetics, cosmetics);
-      seventvUserCache[cacheKey] = { value: merged, time: Date.now() };
-      return merged;
+      if (!data?.user) return remember(null);
+      const paint = await enrich7TVPaintFromGlobal(pickActive7TVPaint(data.user));
+      return remember({ paint, badges: pickActive7TVBadges(data.user) });
     } catch {
-      seventvUserCache[cacheKey] = { value: entitlementCosmetics || null, time: Date.now() };
-      return entitlementCosmetics || null;
+      return remember(null);
     }
   }
 
@@ -1637,6 +1534,7 @@
       load7TVData()
     ]);
     emoteMap = null;
+    if (CFG.paints) fetch7TVGlobalPaints().then(refresh7TVPaintRules).catch(() => {});
     return { emoteSetId };
   }
 
@@ -1697,149 +1595,120 @@
     return out + renderPlainText(text.slice(last), { last: -1 });
   }
 
+  function paintStopList(stops, base) {
+    return stops.map(s => {
+      const rawAt = Number(s.at ?? 0);
+      const at = Math.max(0, Math.min(1, rawAt > 1 ? rawAt / 100 : rawAt));
+      return `${to7TVColor(s.color, base)} ${+(at * 100).toFixed(2)}%`;
+    }).join(", ");
+  }
+
+  // Convierte las capas del paint (formato v4 "layers" o v3 "gradients") en fondos CSS.
   function build7TVPaintBackgroundLayers(paint, base) {
     const backgroundLayers = [];
-    const solidColors = [];
-    const layerOpacities = [];
+    let solidColor = null;
+    let hasImage = false;
 
     get7TVPaintLayers(paint).forEach(layer => {
-      const ty = layer.ty || layer.type || layer.image || layer;
-      const gradient = layer.gradient || layer.linearGradient || layer.radialGradient || layer.background || ty;
-      const typeName = String(ty.__typename || ty.type || ty.kind || gradient.type || gradient.function || "").toUpperCase();
-      const rawOpacity = Number(layer.opacity ?? ty.opacity ?? gradient.opacity);
-      if (Number.isFinite(rawOpacity)) layerOpacities.push(Math.max(0, Math.min(1, rawOpacity > 1 ? rawOpacity / 100 : rawOpacity)));
+      const ty = layer.ty || layer.type || layer;
+      const g = layer.gradient || layer.linearGradient || layer.radialGradient || ty;
+      const typeName = String(ty.__typename || ty.type || ty.kind || g.function || "").toUpperCase();
+      const stops = ty.stops || g.stops || [];
+      const prefix = (ty.repeating ?? g.repeating ?? g.repeat) ? "repeating-" : "";
 
-      if ((typeName.includes("SINGLECOLOR") || typeName === "COLOR" || typeName.includes("SOLID")) && (ty.color || layer.color)) {
-        solidColors.push(to7TVColor(ty.color || layer.color, base));
+      if (typeName.includes("SINGLECOLOR") || typeName === "COLOR" || typeName.includes("SOLID")) {
+        solidColor = solidColor || to7TVColor(ty.color || layer.color, null);
+        return;
+      }
+      if (typeName.includes("RADIAL") && stops.length) {
+        // v4 trae shape CIRCLE / ELLIPSE (antes siempre se dibujaba círculo)
+        const shape = String(ty.shape || g.shape || "circle").toLowerCase();
+        backgroundLayers.push(`${prefix}radial-gradient(${shape}, ${paintStopList(stops, base)})`);
+        return;
+      }
+      if (typeName.includes("LINEAR") && stops.length) {
+        backgroundLayers.push(`${prefix}linear-gradient(${Number(ty.angle ?? g.angle ?? 90)}deg, ${paintStopList(stops, base)})`);
         return;
       }
 
-      if ((typeName.includes("LINEARGRADIENT") || typeName.includes("RADIALGRADIENT")) && ty.stops?.length) {
-        const stops = ty.stops
-          .map(s => `${to7TVColor(s.color, base)} ${Math.max(0, Math.min(1, Number(s.at || 0))) * 100}%`)
-          .join(", ");
-        const isRepeating = !!(ty.repeating ?? layer.repeating ?? gradient.repeating);
-        const prefix = isRepeating ? "repeating-" : "";
-        backgroundLayers.push(
-          typeName.includes("RADIAL")
-            ? `${prefix}radial-gradient(circle, ${stops})`
-            : `${prefix}linear-gradient(${ty.angle ?? 90}deg, ${stops})`
-        );
-        return;
-      }
-
-      const imageUrl = get7TVPaintImageUrl(ty) || get7TVPaintImageUrl(layer);
+      const imageUrl = get7TVPaintImageUrl(ty) || normalize7TVUrl(g.image_url || g.imageUrl || "") || get7TVPaintImageUrl(layer);
       if (imageUrl) {
-        backgroundLayers.push(`url("${imageUrl.replace(/"/g, "%22")}")`);
+        hasImage = true;
+        backgroundLayers.push(`url("${imageUrl.replace(/["\\)]/g, encodeURIComponent)}")`);
         return;
       }
 
-      const gradientFunction = String(gradient.function || "").toUpperCase();
-      const gradientImageUrl = normalize7TVUrl(gradient.image_url || gradient.imageUrl || "");
-      if (gradientImageUrl && (gradientFunction.includes("URL") || !gradient.stops?.length)) {
-        backgroundLayers.push(`url("${gradientImageUrl.replace(/"/g, "%22")}")`);
-        return;
-      }
-
-      const stops = (gradient.stops || [])
-        .map(s => {
-          const color = to7TVColor(s.color, base);
-          const rawAt = Number(s.at ?? 0);
-          const at = Math.max(0, Math.min(1, rawAt > 1 ? rawAt / 100 : rawAt));
-          return `${color} ${at * 100}%`;
-        })
-        .join(", ");
-
-      if (stops) {
-        const isRepeatingFallback = !!(gradient.repeating ?? layer.repeating);
-        const prefixFallback = isRepeatingFallback ? "repeating-" : "";
-        backgroundLayers.push(
-          gradientFunction.includes("RADIAL")
-            ? `${prefixFallback}radial-gradient(${gradient.shape || "circle"}, ${stops})`
-            : `${prefixFallback}linear-gradient(${gradient.angle ?? 90}deg, ${stops})`
-        );
+      if (stops.length) {
+        backgroundLayers.push(`${prefix}linear-gradient(${Number(g.angle ?? 90)}deg, ${paintStopList(stops, base)})`);
       }
     });
 
     return {
-      backgroundLayers,
-      solidColor: solidColors.find(Boolean) || to7TVColor(paint?.color, null),
-      opacity: layerOpacities.find(value => value < 1) ?? null
+      // En CSS la primera capa va arriba; en 7TV la última capa se pinta encima.
+      backgroundLayers: backgroundLayers.reverse(),
+      hasImage,
+      solidColor: solidColor || to7TVColor(paint?.color, null)
     };
   }
 
-  function ensure7TVPaintClass(paint, base) {
-    if (!paint?.id) return "";
+  function build7TVPaintFilter(paint) {
+    const shadows = paint?.data?.shadows?.length
+      ? paint.data.shadows
+      : [...(paint?.shadows || []), ...(paint?.text?.shadows || [])];
+    return shadows.map(s => {
+      const color = to7TVColor(s.color, "rgba(0,0,0,0.85)");
+      const x = Number(s.x_offset ?? s.offsetX ?? 0);
+      const y = Number(s.y_offset ?? s.offsetY ?? 0);
+      const blur = Number(s.radius ?? s.blur ?? 0);
+      return `drop-shadow(${color} ${x}px ${y}px ${blur}px)`;
+    }).join(" ");
+  }
+
+  // Una regla CSS por paint, que se reescribe si llegan datos mejores. Antes la primera versión
+  // (a veces incompleta, solo con el id) quedaba fija y el nombre salía en color plano para siempre.
+  const paintRules = new Map();   // className -> { node, css, rich, paint, base }
+
+  function ensure7TVPaintClass(rawPaint, base) {
+    const paint = resolve7TVPaint(rawPaint);
+    if (!paint?.id) return null;
 
     const className = get7TVPaintClassName(paint.id);
-    if (injected7TVPaintClasses.has(className)) {
-      return { className, hasDirect: !!injected7TVPaintOverlays[className] };
-    }
+    const { backgroundLayers, hasImage, solidColor } = build7TVPaintBackgroundLayers(paint, base);
+    const rich = backgroundLayers.length > 0;
+    const prev = paintRules.get(className);
+    if (prev?.rich && !rich) return { className, hasDirect: true };   // nunca empeorar una regla buena
 
-    const { backgroundLayers, solidColor } = build7TVPaintBackgroundLayers(paint, base);
-
-    const shadowsData = [
-      ...(paint.shadows || []),
-      ...(paint.text?.shadows || []),
-      ...(!paint.shadows?.length && !paint.text?.shadows?.length ? (paint.data?.shadows || []) : [])
-    ];
-
-    // filter: drop-shadow, igual que la implementacion de referencia de 7database.
-    const filterParts = shadowsData.map(s => {
-      const color = to7TVColor(s.color, "rgba(0,0,0,0.85)");
-      const x = s.x_offset ?? s.offsetX ?? 0;
-      const y = s.y_offset ?? s.offsetY ?? 0;
-      const blur = s.radius ?? s.blur ?? 0;
-      return `drop-shadow(${color} ${x}px ${y}px ${blur}px)`;
-    });
-    const filterStyle = filterParts.length ? `filter: ${filterParts.join(" ")};` : "";
-
+    const filter = build7TVPaintFilter(paint);
     let declarations;
-
-    if (backgroundLayers.length > 0) {
-      // Detectar si es un paint de imagen animada (AVIF sprite sheet)
-      const layers = get7TVPaintLayers(paint);
-      const imageLayer = layers.find(l => {
-        const ty = l.ty || l.type || l;
-        return String(ty.__typename || "").includes("Image");
-      });
-      const imageTy = imageLayer?.ty || imageLayer?.type || imageLayer;
-      const animImages = (imageTy?.images || []).filter(img => img.frameCount > 1);
-      const isAnimatedSprite = animImages.length > 0;
-
-      let animDecl = "";
-      if (isAnimatedSprite) {
-        // El AVIF de 7TV es un sprite sheet vertical: N frames apilados verticalmente
-        // background-size: 100% * N, luego se anima con steps(N)
-        const frameCount = animImages[0].frameCount;
-        const keyframeName = `${className}-anim`;
-        const keyframes = `@keyframes ${keyframeName} { from { background-position: 0% 0%; } to { background-position: 0% 100%; } }`;
-        get7TVPaintStyleSheet().appendChild(document.createTextNode(keyframes + "\n"));
-        animDecl = `background-size: 100% ${frameCount * 100}%; animation: ${keyframeName} ${frameCount * 0.05}s steps(${frameCount}) infinite;`;
-      }
-
-      // Gradiente o imagen: background-clip: text directo (metodo 7database)
+    if (rich) {
+      // Igual que la extensión oficial de 7TV: el fondo se recorta al texto, el color del nombre
+      // (currentColor) rellena lo transparente y las imágenes se repiten en mosaico sin
+      // recortarse. La altura del mosaico sigue a la del nombre, porque aquí la letra es más
+      // grande que en Twitch.
       declarations = [
         `background-image: ${backgroundLayers.join(", ")};`,
-        isAnimatedSprite ? "" : `background-size: cover;`,
-        isAnimatedSprite ? "" : `background-position: center center;`,
-        animDecl,
-        `-webkit-background-clip: text;`,
-        `background-clip: text;`,
-        `-webkit-text-fill-color: transparent;`,
-        `color: transparent;`,
-        filterStyle
+        `background-color: ${solidColor || "currentColor"};`,
+        hasImage ? "background-size: auto 100%; background-repeat: repeat; background-position: 0 0;" : "background-size: 100% 100%;",
+        "-webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;",
+        filter && `filter: ${filter};`
       ].filter(Boolean).join(" ");
     } else {
-      // Solo color solido
       const color = solidColor || "var(--kick-name-color)";
-      declarations = `color: ${color}; -webkit-text-fill-color: ${color}; ${filterStyle}`;
+      declarations = `color: ${color}; -webkit-text-fill-color: ${color};${filter ? ` filter: ${filter};` : ""}`;
     }
 
-    get7TVPaintStyleSheet().appendChild(document.createTextNode(`.${className}{${declarations}}\n`));
-    injected7TVPaintClasses.add(className);
-    injected7TVPaintOverlays[className] = backgroundLayers.length > 0;
-    return { className, hasDirect: backgroundLayers.length > 0 };
+    const css = `.username-text.${className}{${declarations}}\n`;
+    if (prev?.css !== css) {
+      const node = prev?.node || get7TVPaintStyleSheet().appendChild(document.createTextNode(""));
+      node.textContent = css;
+      paintRules.set(className, { node, css, rich, paint: rawPaint, base });
+    }
+    return { className, hasDirect: rich };
+  }
+
+  // Cuando llega la lista canónica, se rehacen las reglas que se crearon con datos parciales.
+  function refresh7TVPaintRules() {
+    paintRules.forEach(rule => ensure7TVPaintClass(rule.paint, rule.base));
   }
 
   function generateNamePaint(m, cosmetics) {
@@ -2246,20 +2115,9 @@
   });
 
 
-  // ============ OPCIONES DEL OVERLAY ============
-  // Cada cambio se aplica a la vista previa y actualiza el link al instante.
-  const optEls = {
-    max: document.getElementById("opt-max"),
-    hide: document.getElementById("opt-hide"),
-    size: document.getElementById("opt-size"),
-    history: document.getElementById("opt-history"),
-    anchor: document.getElementById("opt-anchor"),
-    nocmd: document.getElementById("opt-nocmd"),
-    nobots: document.getElementById("opt-nobots"),
-    paints: document.getElementById("opt-paints"),
-    ignore: document.getElementById("opt-ignore"),
-  };
-
+  // ============ LINK Y DISEÑO ============
+  // Los parámetros de la URL (max, hide, size, anchor, nocmd, nobots, ignore, paints, history)
+  // siguen funcionando si se escriben a mano; el link generado los conserva.
   function refreshLink() {
     const ch = currentChannel || channelInput.value.trim().toLowerCase();
     if (ch) generatedLink.value = generateLink(ch);
@@ -2269,39 +2127,6 @@
     chatDiv.classList.toggle("anchor-bottom", CFG.anchor);
     updateFontSize(chatDiv.getBoundingClientRect().width || window.innerWidth);
   }
-
-  function syncOptionInputs() {
-    optEls.max.value = CFG.max !== DEFAULT_CFG.max ? CFG.max : "";
-    optEls.hide.value = CFG.hide || "";
-    optEls.size.value = CFG.size || "";
-    optEls.history.value = CFG.history !== DEFAULT_CFG.history ? CFG.history : "";
-    optEls.anchor.checked = CFG.anchor;
-    optEls.nocmd.checked = CFG.nocmd;
-    optEls.nobots.checked = CFG.nobots;
-    optEls.paints.checked = CFG.paints;
-    optEls.ignore.value = [...CFG.ignore].join(", ");
-  }
-
-  function readOptionInputs() {
-    const num = (el, def, min, max) => {
-      const n = parseInt(el.value, 10);
-      return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
-    };
-    CFG.max = num(optEls.max, DEFAULT_CFG.max, 20, 500);
-    CFG.hide = num(optEls.hide, 0, 0, 3600);
-    CFG.size = num(optEls.size, 0, 0, 60);
-    CFG.history = num(optEls.history, DEFAULT_CFG.history, 0, 3);
-    CFG.anchor = optEls.anchor.checked;
-    CFG.nocmd = optEls.nocmd.checked;
-    CFG.nobots = optEls.nobots.checked;
-    CFG.paints = optEls.paints.checked;
-    CFG.ignore = new Set(parseList(optEls.ignore.value));
-    applyLayoutOptions();
-    trimChat();
-    refreshLink();
-  }
-
-  Object.values(optEls).forEach(el => el.addEventListener("input", readOptionInputs));
 
   // Font-size responsive al ancho real del contenedor (OBS, cualquier tamaño); ?size= lo fija.
   function updateFontSize(width) {
@@ -2313,7 +2138,6 @@
     for (const entry of entries) updateFontSize(entry.contentRect.width);
   }).observe(chatDiv);
 
-  syncOptionInputs();
   applyLayoutOptions();
 
   // El script está al final del body: el DOM ya existe, no hace falta esperar DOMContentLoaded.
