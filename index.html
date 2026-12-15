@@ -4,13 +4,23 @@
   <meta charset="utf-8">
   <title>Chat en tiempo real — Kick</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.7tv.app" crossorigin>
+  <link rel="preconnect" href="https://files.kick.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+Tammudu+2:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg-dark: #0a0a0a;
-      --bg-panel: #111111;
+      --bg-panel: #141414;
+      --bg-field: #1f1f1f;
+      --line: #2a2a2a;
       --text: #e5e7eb;
-      --muted: #888;
+      --muted: #8b8b8b;
+      --kick: #53fc18;
+      --danger: #ff5a5a;
+      --warn: #ffaa00;
       --font: "Baloo Tammudu 2", system-ui, sans-serif;
     }
 
@@ -32,59 +42,120 @@
       width: 100%;
       max-width: 100%;
       margin: 0;
-      background: transparent;
-      border: none;
-      border-radius: 0;
-      box-shadow: none;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       height: 100vh;
     }
 
+    /* ===================== PANEL DE CONFIGURACIÓN ===================== */
     #channel-input-container {
-      padding: 0.5rem;
+      padding: 0.75rem;
       width: 100%;
-      background: transparent;
+      font-weight: 600;
     }
 
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 0.75rem;
+      display: grid;
+      gap: 0.6rem;
+    }
+
+    .row { display: flex; gap: 0.5rem; align-items: center; }
+
+    .field {
+      flex: 1;
+      min-width: 0;
+      padding: 0.7rem 0.9rem;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--bg-field);
+      color: #fff;
+      font: 600 16px var(--font);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .field:focus { border-color: var(--kick); }
+    .field.small { flex: none; width: 5.5rem; padding: 0.45rem 0.6rem; font-size: 14px; }
+    .field.mono { font: 13px ui-monospace, Consolas, monospace; color: var(--kick); background: var(--bg-dark); }
+
+    .btn {
+      padding: 0.7rem 1.2rem;
+      border-radius: 8px;
+      border: none;
+      background: #2c2c2c;
+      color: #fff;
+      font: 700 15px var(--font);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: filter 0.15s, transform 0.1s;
+    }
+    .btn:hover { filter: brightness(1.15); }
+    .btn:active { transform: scale(0.97); }
+    .btn:focus-visible { outline: 2px solid var(--kick); outline-offset: 2px; }
+    .btn.primary { background: var(--kick); color: #000; }
+    .btn.compact { padding: 0.45rem 0.9rem; font-size: 14px; }
+
+    #status-message { color: var(--muted); font-size: 14px; min-height: 1.2em; line-height: 1.3; }
+    #status-message[data-tone="ok"] { color: var(--kick); }
+    #status-message[data-tone="warn"] { color: var(--warn); }
+    #status-message[data-tone="error"] { color: var(--danger); }
+
+    .label { color: var(--kick); font-size: 13px; font-weight: 700; letter-spacing: 0.02em; }
+
+    #link-container { display: none; gap: 0.4rem; }
+    #link-container.visible { display: grid; }
+
+    details.options summary {
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 14px;
+      user-select: none;
+    }
+    details.options summary:hover { color: var(--text); }
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 0.5rem 1rem;
+      margin-top: 0.6rem;
+      font-size: 14px;
+    }
+    .opt { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; color: var(--text); }
+    .opt.check { justify-content: flex-start; cursor: pointer; }
+    .opt input[type="checkbox"] { accent-color: var(--kick); width: 16px; height: 16px; margin: 0; }
+    .opt .hint { color: var(--muted); font-size: 12px; }
+    .opt.wide { grid-column: 1 / -1; }
+    .opt.wide .field { flex: 1; width: auto; }
+
+    /* ===================== CHAT ===================== */
     #chat {
-      height: auto;
       overflow-y: auto;
       padding: 0.4rem 0.5rem;
-      scrollbar-gutter: stable;
-      scroll-behavior: smooth;
-      background: transparent;
+      scrollbar-width: none;
       flex-grow: 1;
-      font-size: 16px; /* controlado por ResizeObserver */
-      display: flex;
+      font-size: 16px; /* controlado por ResizeObserver o ?size= */
+      display: none;
       flex-direction: column;
     }
-
-    #chat::-webkit-scrollbar { width: 0px; }
+    #chat.visible { display: flex; }
+    #chat::-webkit-scrollbar { width: 0; }
+    /* ?anchor=bottom: los mensajes nacen abajo, como en la mayoría de overlays */
+    #chat.anchor-bottom > :first-child { margin-top: auto; }
 
     .msg {
       margin-bottom: 0.3rem;
-      padding: 0;
-      border-radius: 0;
-      background: transparent;
-      box-shadow: none;
       filter: drop-shadow(2px 2px 0.2rem black);
-      opacity: 0;
-      transform: translateY(5px);
-      animation: fadeUp 0.3s ease forwards;
-      line-height: 30px;
+      animation: fadeUp 0.3s ease both;
+      line-height: max(30px, 1.45em);
       display: block;
-      word-wrap: break-word;
+      overflow-wrap: anywhere;
     }
+    .msg.leaving { animation: fadeOut 0.5s ease forwards; }
 
-    .meta {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      margin-bottom: 0;
-      flex-wrap: nowrap;
-    }
+    .meta { display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
 
     .badge-icon {
       width: 18px;
@@ -96,19 +167,10 @@
       margin-bottom: 2px;
       display: inline-block;
     }
+    span.badge-icon { display: inline-flex; }
 
-    .user {
-      font-weight: 800;
-      font-size: 1em;
-      display: inline;
-      align-items: center;
-      gap: 2px;
-    }
-
-    /* colon via CSS ::after */
-    .user::after {
-      content: ': ';
-    }
+    .user { font-weight: 800; font-size: 1em; display: inline; }
+    .user::after { content: ': '; }
 
     .username-text {
       display: inline-block;
@@ -130,44 +192,40 @@
     .text {
       color: var(--text);
       line-height: 1.4;
-      word-wrap: break-word;
       font-size: 1em;
-      background: transparent;
       display: inline;
       margin-left: 5px;
     }
 
+    .reply-to { color: var(--muted); font-size: 0.8em; margin-right: 4px; }
+    .mention { color: #fff; background: rgba(83, 252, 24, 0.18); border-radius: 4px; padding: 0 3px; }
+
     /* ===================== EMOTES ===================== */
-    .emote {
-      max-height: 32px;
-      max-width: 96px;
-      width: auto;
-      height: auto;
-      vertical-align: middle;
-      margin: 0 3px;
-      border-radius: 6px;
-      margin-right: -3px;
-    }
-
+    .emote,
     .emote-third {
-      height: 32px;
+      height: auto;
       width: auto;
-      vertical-align: middle;
-      margin: 0 3px;
-      border-radius: 6px;
-      max-width: 75px;
       max-height: 32px;
-      margin-right: -3px;
+      vertical-align: middle;
+      margin: 0 -3px 0 3px;
+      border-radius: 6px;
     }
+    .emote { max-width: 96px; }
+    .emote-third { height: 32px; max-width: 75px; }
 
-    .emote-zero-width {
-      position: absolute;
-      margin-left: -32px;
-    }
+    /* Emotes zero-width de 7TV: se apilan encima del emote anterior */
+    .emote-stack { display: inline-grid; vertical-align: middle; }
+    .emote-stack > img { grid-area: 1 / 1; align-self: center; justify-self: center; }
 
     @keyframes fadeUp {
       from { opacity: 0; transform: translateY(10px); }
       to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeOut {
+      to { opacity: 0; transform: translateX(-12px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .msg, .msg.leaving { animation-duration: 0.01s; }
     }
   </style>
 </head>
@@ -175,32 +233,40 @@
 
   <section id="chat-section">
     <div id="channel-input-container">
-      <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem;">
-        <input type="text" id="channel-name-input" placeholder="Nombre del canal (ej: elshark)" 
-               style="flex: 1; padding: 0.75rem 1rem; border-radius: 8px; border: none; background: #222; color: #fff; font-size: 16px; font-family: var(--font);">
-        <button id="load-chat-btn" 
-                style="padding: 0.75rem 1.5rem; border-radius: 8px; border: none; background: #53fc18; color: #000; font-size: 16px; font-weight: 700; cursor: pointer; font-family: var(--font);">
-          Cargar Chat
-        </button>
-      </div>
-      <div id="status-message" style="color: var(--muted); font-size: 14px; margin-bottom: 0.5rem;"></div>
-      <div id="link-container" style="margin-top: 0.5rem; padding: 0.75rem; background: #1a1a1a; border-radius: 8px; display: none;">
-        <label style="color: #53fc18; font-size: 14px; display: block; margin-bottom: 0.5rem; font-weight: 700;">🔗 Link para compartir:</label>
-        <div style="display: flex; gap: 0.5rem; align-items: center;">
-          <input type="text" id="generated-link" readonly
-                 style="flex: 1; padding: 0.5rem 1rem; border-radius: 8px; border: none; background: #0a0a0a; color: #53fc18; font-size: 13px; font-family: monospace;">
-          <button id="copy-link-btn" 
-                  style="padding: 0.5rem 1rem; border-radius: 8px; border: none; background: #333; color: #fff; font-size: 14px; cursor: pointer;">
-            📋 Copiar
-          </button>
-          <button id="open-link-btn" 
-                  style="padding: 0.5rem 1rem; border-radius: 8px; border: none; background: #53fc18; color: #000; font-size: 14px; font-weight: 700; cursor: pointer;">
-            🚀 Abrir
-          </button>
+      <div class="panel">
+        <div class="row">
+          <input type="text" id="channel-name-input" class="field" placeholder="Nombre del canal (ej: elshark)"
+                 autocomplete="off" spellcheck="false" aria-label="Nombre del canal de Kick">
+          <button id="load-chat-btn" class="btn primary">Cargar chat</button>
+        </div>
+        <div id="status-message" role="status" aria-live="polite"></div>
+
+        <details class="options">
+          <summary>Opciones del overlay</summary>
+          <div class="options-grid">
+            <label class="opt">Máx. mensajes <input type="number" id="opt-max" class="field small" min="20" max="500" placeholder="80"></label>
+            <label class="opt">Ocultar tras (s) <input type="number" id="opt-hide" class="field small" min="0" max="3600" placeholder="nunca"></label>
+            <label class="opt">Tamaño letra (px) <input type="number" id="opt-size" class="field small" min="10" max="60" placeholder="auto"></label>
+            <label class="opt">Historial (páginas) <input type="number" id="opt-history" class="field small" min="0" max="3" placeholder="1"></label>
+            <label class="opt check"><input type="checkbox" id="opt-anchor"> Mensajes desde abajo</label>
+            <label class="opt check"><input type="checkbox" id="opt-nocmd"> Ocultar comandos (!algo)</label>
+            <label class="opt check"><input type="checkbox" id="opt-nobots"> Ocultar bots</label>
+            <label class="opt check"><input type="checkbox" id="opt-paints" checked> Paints de 7TV</label>
+            <label class="opt wide">Ignorar usuarios <input type="text" id="opt-ignore" class="field small" placeholder="usuario1, usuario2" spellcheck="false"></label>
+          </div>
+        </details>
+
+        <div id="link-container">
+          <span class="label">Link para OBS (fuente de navegador)</span>
+          <div class="row">
+            <input type="text" id="generated-link" class="field mono" readonly aria-label="Link generado">
+            <button id="copy-link-btn" class="btn compact">Copiar</button>
+            <button id="open-link-btn" class="btn compact primary">Abrir</button>
+          </div>
         </div>
       </div>
     </div>
-    <div id="chat" style="display: none;"></div>
+    <div id="chat" aria-live="off"></div>
   </section>
 
 <script>
@@ -354,8 +420,31 @@
     "#facc15", "#22c55e", "#14b8a6", "#06b6d4"
   ];
 
-  const DEBUG = new URLSearchParams(window.location.search).has("debug");
-  const ENABLE_7TV_NAME_PAINTS = new URLSearchParams(window.location.search).get("paints") !== "off";
+  // ============ CONFIGURACIÓN (parámetros de la URL) ============
+  // Todo se puede ajustar desde el panel "Opciones del overlay"; el link generado
+  // solo incluye lo que difiere del valor por defecto.
+  const URL_PARAMS = new URLSearchParams(window.location.search);
+  const DEBUG = URL_PARAMS.has("debug");
+  const intParam = (name, def, min, max) => {
+    const n = parseInt(URL_PARAMS.get(name) ?? "", 10);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
+  };
+  const parseList = s => String(s || "").split(/[\s,;]+/).map(x => x.trim().replace(/^@/, "").toLowerCase()).filter(Boolean);
+  const CFG = {
+    max: intParam("max", 80, 20, 500),          // tope de mensajes en el DOM (OBS no crece sin parar)
+    hide: intParam("hide", 0, 0, 3600),         // segundos hasta que un mensaje se desvanece (0 = nunca)
+    size: intParam("size", 0, 0, 60),           // tamaño de letra fijo en px (0 = automático según ancho)
+    history: intParam("history", 1, 0, 3),      // páginas de historial al cargar
+    anchor: URL_PARAMS.get("anchor") === "bottom",
+    nocmd: URL_PARAMS.has("nocmd"),
+    nobots: URL_PARAMS.has("nobots"),
+    paints: URL_PARAMS.get("paints") !== "off",
+    ignore: new Set(parseList(URL_PARAMS.get("ignore"))),
+  };
+  const DEFAULT_CFG = { max: 80, hide: 0, size: 0, history: 1 };
+
+  // Bots conocidos de Kick (se ocultan con ?nobots)
+  const KNOWN_BOTS = new Set(["botrix", "kickbot", "kicbot", "streamelements", "fossabot", "nightbot", "moobot", "sery_bot", "wizebot", "streamlabs", "mixitupbot", "kickchatbot"]);
 
   const KICK_USERNAME_COLOR_NAMES = {
     green: "#00ff66",
@@ -382,14 +471,31 @@
 
   // ============ FETCH HELPERS ============
   function getUrlParams() {
-    const params = new URLSearchParams(window.location.search);
-    return params.get("channel");
+    return URL_PARAMS.get("channel");
   }
 
   function generateLink(channelName) {
-    const baseUrl = window.location.href.split("?")[0];
-    return `${baseUrl}?channel=${encodeURIComponent(channelName)}`;
+    const baseUrl = window.location.href.split(/[?#]/)[0];
+    const p = new URLSearchParams({ channel: channelName });
+    if (CFG.max !== DEFAULT_CFG.max) p.set("max", CFG.max);
+    if (CFG.hide) p.set("hide", CFG.hide);
+    if (CFG.size) p.set("size", CFG.size);
+    if (CFG.history !== DEFAULT_CFG.history) p.set("history", CFG.history);
+    if (CFG.anchor) p.set("anchor", "bottom");
+    if (CFG.nocmd) p.set("nocmd", "1");
+    if (CFG.nobots) p.set("nobots", "1");
+    if (!CFG.paints) p.set("paints", "off");
+    if (CFG.ignore.size) p.set("ignore", [...CFG.ignore].join(","));
+    // conserva parámetros avanzados que el usuario ya traía (ws, poll, chatroom, debug)
+    ["ws", "poll", "chatroom", "debug", "relay"].forEach(k => { if (URL_PARAMS.has(k)) p.set(k, URL_PARAMS.get(k)); });
+    return `${baseUrl}?${p.toString().replace(/%2C/g, ",")}`;
   }
+
+  function setStatus(text, tone = "") {
+    statusMsg.textContent = text;
+    statusMsg.dataset.tone = tone;
+  }
+  function appendStatus(text) { statusMsg.textContent += text; }
 
   const PROXIES = [u => CORS_PROXY + encodeURIComponent(u), u => CORS_PROXY_FALLBACK + encodeURIComponent(u)];
 
@@ -473,14 +579,14 @@
 
       if (Object.keys(subBadgesByMonths).length > 0) {
         const meses = Object.keys(subBadgesByMonths).sort((a,b)=>Number(a)-Number(b)).join(', ');
-        statusMsg.textContent += ` | ${Object.keys(subBadgesByMonths).length} sub-badges (meses: ${meses})`;
-        console.log("Sub-badges cargados:", subBadgesByMonths);
+        appendStatus(` · ${Object.keys(subBadgesByMonths).length} sub-badges (meses: ${meses})`);
+        if (DEBUG) console.log("Sub-badges cargados:", subBadgesByMonths);
       } else {
-        statusMsg.textContent += " | No sub-badges personalizados (usando default local)";
+        appendStatus(" · sin sub-badges propios");
       }
     } catch (err) {
       console.error("Error sub-badges:", err);
-      statusMsg.textContent += " | Error al cargar sub-badges";
+      appendStatus(" · no se pudieron cargar los sub-badges");
     }
   }
 
@@ -525,6 +631,14 @@
         || tipo === "lvl";
   }
 
+  // Todo lo que llega de APIs externas se escapa antes de ir a innerHTML.
+  function badgeImg(url, title) {
+    const u = String(url || "");
+    if (!/^(https?:)?\/\/|^assets\//.test(u)) return "";
+    const t = escapeHTML(title);
+    return `<img src="${escapeHTML(u)}" alt="${t}" title="${t}" class="badge-icon" decoding="async">`;
+  }
+
   function generateBadges(m, cosmetics) {
     let html = "";
     const kickBadges = m.identity?.badges || m.sender?.identity?.badges || [];
@@ -540,10 +654,10 @@
       const name = (b.name || "").toLowerCase();
       if (name === "level" && b.image_url && b.selected !== false) {
         const level = b.metadata?.level ?? "";
-        levelHtml += `<img src="${b.image_url}" alt="Nivel ${level}" class="badge-icon" title="Nivel ${level}">`;
+        levelHtml += badgeImg(b.image_url, `Nivel ${level}`);
       } else if (b.image_url && b.selected !== false) {
         // Cualquier otro badge_v2 (ej: Flyby u otros nuevos) que traiga su propia image_url
-        badgesV2Html += `<img src="${b.image_url}" alt="${b.name || 'badge'}" class="badge-icon" title="${b.name || 'badge'}">`;
+        badgesV2Html += badgeImg(b.image_url, b.name || "badge");
       } else {
         if (DEBUG) console.log("🔍 DEBUG badge_v2 sin mapear (raw):", JSON.stringify(b));
       }
@@ -559,7 +673,7 @@
         const levelUrl = getKickBadgeImageUrl(b);
         const levelNum = b.level || b.count || b.text || "";
         if (levelUrl) {
-          html += `<img src="${levelUrl}" alt="Nivel ${levelNum}" class="badge-icon" title="Nivel ${levelNum}">`;
+          html += badgeImg(levelUrl, `Nivel ${levelNum}`);
         }
         return;
       } else if (tipo === "subscriber") {
@@ -584,15 +698,14 @@
           badgeUrl = KICK_BADGES["subscriber"];
         }
 
-        html += `<img src="${badgeUrl}" alt="Suscriptor ${monthsRaw} meses" class="badge-icon" title="Suscriptor ${monthsRaw} meses (tier ${key})">`;
+        html += badgeImg(badgeUrl, `Suscriptor ${monthsRaw} meses`);
       } else if (tipo === "sub_gifter") {
-        const giftCount = b.count || b.gifted || b.amount || 0;
-
-        html += `<span class="badge-icon" title="Regaló ${giftCount} suscripciones" style="display:inline-flex;vertical-align:middle;margin-right:3px;">${getGifterBadgeSVG(giftCount)}</span>`;
+        const giftCount = Number(b.count || b.gifted || b.amount || 0) || 0;
+        html += `<span class="badge-icon" title="Regaló ${giftCount} suscripciones">${getGifterBadgeSVG(giftCount)}</span>`;
       } else {
         const icon = KICK_BADGES[tipo];
         if (icon) {
-          html += `<img src="${icon}" alt="${tipo}" title="${b.text || tipo}" class="badge-icon">`;
+          html += badgeImg(icon, b.text || tipo);
         } else {
           if (DEBUG) console.log("🔍 DEBUG badge sin mapear (raw):", JSON.stringify(b));
         }
@@ -606,8 +719,7 @@
       cosmetics.badges.forEach(b => {
         const url = get7TVAssetUrl(b);
         if (url) {
-          const title = escapeHTML(b.tooltip || b.name || '7TV');
-          html += `<img src="${url}" alt="${title}" title="${title}" class="badge-icon">`;
+          html += badgeImg(url, b.tooltip || b.name || "7TV");
         }
       });
     }
@@ -1201,6 +1313,11 @@
     const id = eventData?.body?.id || object?.id || object?.ref_id;
     const refId = object?.ref_id || id;
 
+    if (type === "emote_set.update") {
+      handle7TVEmoteSetUpdate(eventData.body);
+      return;
+    }
+
     if (type === "cosmetic.create" && kind === "BADGE" && id) {
       seventvChannelCosmetics.badges[id] = normalize7TVEventBadge(id, object);
       return;
@@ -1449,37 +1566,44 @@
     } catch {}
   }
 
+  // 7TV: 1x.webp mide 32px de alto (justo lo que se muestra); 2x para pantallas HiDPI.
+  // Antes se tomaba "el primer webp" y "el segundo archivo", que podía ser un .avif de 1x.
+  // flags & 1 (en el set) o data.flags & 256 (en el emote) = zero-width: va encima del anterior.
+  function to7TVEmote(e) {
+    const id = e?.id || e?.data?.id;
+    if (!id || !e?.name) return null;
+    const host = e.data?.host;
+    const base = host?.url ? normalize7TVUrl(host.url) : `https://cdn.7tv.app/emote/${id}`;
+    const names = new Set((host?.files || []).map(f => f.name));
+    const pick = (...opts) => opts.find(n => !names.size || names.has(n)) || opts[0];
+    return {
+      id,
+      url: `${base}/${pick("1x.webp", "1x.avif", "1x.gif", "1x.png")}`,
+      url2x: `${base}/${pick("2x.webp", "2x.avif", "2x.gif", "2x.png")}`,
+      zw: !!((e.flags & 1) || (e.data?.flags & 256))
+    };
+  }
+
   async function load7TVData() {
     try {
       const data = await fetchJSON("https://7tv.io/v3/emote-sets/global");
       data.emotes?.forEach(e => {
-        const host = e.data.host;
-        const file = host.files.find(f => f.format === 'WEBP') || host.files[0];
-        if (file) {
-          emotesData.seventv.global[e.name] = {
-            url: `https:${host.url}/${file.name}`,
-            url2x: `https:${host.url}/${host.files[1]?.name || file.name}`
-          };
-        }
+        const emote = to7TVEmote(e);
+        if (emote) emotesData.seventv.global[e.name] = emote;
       });
     } catch {}
   }
 
   async function loadChannelCustom7TVSets() {
+    emotesData.seventv.community = {};   // no arrastrar emotes de un canal anterior
+    if (!STREAMER_USER_ID) return null;
     try {
       // Usa el user_id del streamer en Kick para obtener los emotes del canal en 7TV
       const data = await fetchJSON(`https://7tv.io/v3/users/kick/${STREAMER_USER_ID}`);
       const emoteSet = data?.emote_set || data?.user?.emote_set;
       emoteSet?.emotes?.forEach(e => {
-        const host = e.data?.host;
-        if (!host) return;
-        const file = host.files?.find(f => f.format === 'WEBP') || host.files?.[0];
-        if (file) {
-          emotesData.seventv.community[e.name] = {
-            url: `https:${host.url}/${file.name}`,
-            url2x: `https:${host.url}/${host.files[1]?.name || file.name}`
-          };
-        }
+        const emote = to7TVEmote(e);
+        if (emote) emotesData.seventv.community[e.name] = emote;
       });
       return emoteSet?.id || null;
     } catch {
@@ -1487,8 +1611,25 @@
     }
   }
 
+  // Emotes que el streamer agrega/quita/renombra en 7TV durante el directo
+  function handle7TVEmoteSetUpdate(body) {
+    const set = emotesData.seventv.community;
+    (body?.pulled || []).forEach(ch => { if (ch.key === "emotes" && ch.old_value?.name) delete set[ch.old_value.name]; });
+    (body?.updated || []).forEach(ch => {
+      if (ch.key !== "emotes") return;
+      if (ch.old_value?.name) delete set[ch.old_value.name];
+      const emote = to7TVEmote(ch.value);
+      if (emote) set[ch.value.name] = emote;
+    });
+    (body?.pushed || []).forEach(ch => {
+      if (ch.key !== "emotes") return;
+      const emote = to7TVEmote(ch.value);
+      if (emote) set[ch.value.name] = emote;
+    });
+    emoteMap = null;   // se reconstruye en el próximo mensaje
+  }
+
   async function loadAllThirdPartyData() {
-    statusMsg.textContent = "Cargando emotes...";
     const [emoteSetId] = await Promise.all([
       loadChannelCustom7TVSets(),
       loadFFZData(),
@@ -1508,13 +1649,37 @@
       .forEach(set => Object.entries(set).forEach(([code, e]) => emoteMap.set(code, e)));
   }
 
-  function renderPlainText(seg) {
-    return seg.split(/(\s+)/).map(tok => {
+  function emoteImg(code, e) {
+    const c = escapeHTML(code);
+    const u = escapeHTML(e.url);
+    return `<img src="${u}" srcset="${u} 1x, ${escapeHTML(e.url2x || e.url)} 2x" class="emote-third" alt="${c}" title="${c}" decoding="async">`;
+  }
+
+  // Divide por espacios, convierte emotes, apila zero-width sobre el emote previo
+  // y resalta @menciones. Todo el texto se escapa.
+  function renderPlainText(seg, state) {
+    const out = [];
+    for (const tok of seg.split(/(\s+)/)) {
+      if (!tok) continue;
+      if (/^\s+$/.test(tok)) { out.push(tok); continue; }
       const e = emoteMap.get(tok);
-      if (!e) return escapeHTML(tok);
-      const c = escapeHTML(tok);
-      return `<img src="${escapeHTML(e.url)}" srcset="${escapeHTML(e.url)} 1x, ${escapeHTML(e.url2x || e.url)} 2x" class="emote-third" alt="${c}" title="${c}">`;
-    }).join("");
+      if (e) {
+        if (e.zw && state.last >= 0 && state.last < out.length) {
+          out.length = state.last + 1;   // quita el espacio entre ambos
+          const prev = out[state.last];
+          out[state.last] = prev.startsWith('<span class="emote-stack">')
+            ? prev.replace(/<\/span>$/, emoteImg(tok, e) + "</span>")
+            : `<span class="emote-stack">${prev}${emoteImg(tok, e)}</span>`;
+          continue;
+        }
+        out.push(emoteImg(tok, e));
+        state.last = out.length - 1;
+        continue;
+      }
+      state.last = -1;
+      out.push(/^@[\w.-]{2,}$/.test(tok) ? `<span class="mention">${escapeHTML(tok)}</span>` : escapeHTML(tok));
+    }
+    return out.join("");
   }
 
   // El contenido del chat es texto de viewers: SIEMPRE se escapa (antes iba directo a innerHTML).
@@ -1524,11 +1689,12 @@
     let out = "", last = 0, m;
     const re = /\[emote:(\d+):([^\]]+)\]/g;
     while ((m = re.exec(text))) {
-      out += renderPlainText(text.slice(last, m.index));
-      out += `<img src="https://files.kick.com/emotes/${m[1]}/fullsize" class="emote" alt="${escapeHTML(m[2])}">`;
+      out += renderPlainText(text.slice(last, m.index), { last: -1 });
+      const name = escapeHTML(m[2]);
+      out += `<img src="https://files.kick.com/emotes/${m[1]}/fullsize" class="emote" alt="${name}" title="${name}" decoding="async">`;
       last = m.index + m[0].length;
     }
-    return out + renderPlainText(text.slice(last));
+    return out + renderPlainText(text.slice(last), { last: -1 });
   }
 
   function build7TVPaintBackgroundLayers(paint, base) {
@@ -1680,7 +1846,7 @@
     const colorInfo = getKickUsernameColorInfo(m);
     const base = colorInfo.color;
     const style = `--kick-name-color: ${base}; color: ${base};`;
-    const paintClass = ENABLE_7TV_NAME_PAINTS ? ensure7TVPaintClass(cosmetics?.paint, base) : null;
+    const paintClass = CFG.paints ? ensure7TVPaintClass(cosmetics?.paint, base) : null;
     return {
       style,
       className: paintClass?.className || "",
@@ -1689,7 +1855,6 @@
   }
 
   // ============ MENSAJES ============
-  const MAX_MESSAGES = Math.max(20, parseInt(new URLSearchParams(location.search).get("max") || "80", 10) || 80);   // tope en el DOM: sin esto OBS crece sin parar y termina cayéndose
   const MAX_SEEN_IDS = 3000;
 
   function rememberMessageId(id) {
@@ -1697,7 +1862,7 @@
     if (messageIds.size > MAX_SEEN_IDS) messageIds.delete(messageIds.values().next().value);
   }
   function trimChat() {
-    while (chatDiv.childElementCount > MAX_MESSAGES) chatDiv.firstElementChild.remove();
+    while (chatDiv.childElementCount > CFG.max) chatDiv.firstElementChild.remove();
     // mensajes totalmente fuera de pantalla (arriba): ya no se ven, solo gastan render
     let first = chatDiv.firstElementChild;
     while (first && chatDiv.childElementCount > 15 && first.offsetTop + first.offsetHeight < chatDiv.scrollTop - 200) {
@@ -1727,21 +1892,55 @@
 
   // Síncrono: el mensaje sale al instante y EN ORDEN. 7TV (paint/badges) se aplica después
   // cuando responde (antes cada mensaje esperaba a 7TV y salían desordenados/tarde).
+  function isBotSender(m) {
+    const name = String(m.sender?.username || "").toLowerCase();
+    if (KNOWN_BOTS.has(name)) return true;
+    const badges = m.identity?.badges || m.sender?.identity?.badges || [];
+    return badges.some(b => String(b?.type || "").toLowerCase() === "bot");
+  }
+
+  function shouldHide(m) {
+    const name = String(m.sender?.username || "").toLowerCase();
+    if (CFG.ignore.has(name)) return true;
+    if (CFG.nobots && isBotSender(m)) return true;
+    if (CFG.nocmd && /^\s*!/.test(m.content || "")) return true;
+    return false;
+  }
+
+  function scheduleHide(msg) {
+    if (!CFG.hide) return;
+    setTimeout(() => {
+      if (!msg.isConnected) return;
+      msg.classList.add("leaving");
+      msg.addEventListener("animationend", () => msg.remove(), { once: true });
+      setTimeout(() => msg.remove(), 1200);   // por si la animación no corre (pestaña oculta)
+    }, CFG.hide * 1000);
+  }
+
+  function getReplyTarget(m) {
+    let meta = m.metadata;
+    if (typeof meta === "string") { try { meta = JSON.parse(meta); } catch { meta = null; } }
+    return meta?.original_sender?.username || null;
+  }
+
   function addMessage(m, container = chatDiv) {
     if (!m?.id || messageIds.has(m.id)) return null;
     rememberMessageId(m.id);
+    if (shouldHide(m)) return null;
     const username = m.sender?.username || "Anónimo";
     const kickUserId = m.sender?.id || "";
+    const replyTo = getReplyTarget(m);
 
     const msg = document.createElement("div");
     msg.className = "msg";
     msg.dataset.id = m.id;
     msg.dataset.sender = kickUserId;
-    msg.innerHTML = `<span class="meta"><span class="user"><span class="badges"></span><span class="username-text" data-username="${escapeHTML(username)}">${escapeHTML(username)}</span></span></span><span class="text">${processEmotes(m.content)}</span>`;
+    msg.innerHTML = `<span class="meta"><span class="user"><span class="badges"></span><span class="username-text" data-username="${escapeHTML(username)}">${escapeHTML(username)}</span></span></span><span class="text">${replyTo ? `<span class="reply-to">↪ @${escapeHTML(replyTo)}</span>` : ""}${processEmotes(m.content)}</span>`;
     applyCosmetics(msg, m, peek7TVCosmetics(kickUserId, username));
 
     container.appendChild(msg);
     if (container === chatDiv) { trimChat(); scrollToBottom(); }
+    scheduleHide(msg);
 
     fetch7TVUserCosmetics(kickUserId, username)
       .then(c => { if (c) applyCosmetics(msg, m, c); })
@@ -1754,12 +1953,11 @@
   function cacheChannel(slug, info) { try { localStorage.setItem(`kickchat:ch:${slug}`, JSON.stringify(info)); } catch {} }
 
   async function getChannelId(channelSlug) {
-    statusMsg.textContent = "Obteniendo canal...";
-    statusMsg.style.color = "#53fc18";
+    setStatus("Obteniendo canal...", "ok");
     const cached = readCachedChannel(channelSlug);
 
     // ?chatroom=ID salta la consulta a Kick (útil si Cloudflare te bloquea la API)
-    const forced = new URLSearchParams(location.search).get("chatroom");
+    const forced = URL_PARAMS.get("chatroom");
     if (forced && /^\d+$/.test(forced)) {
       return { channelId: cached?.channelId ?? null, chatroomId: Number(forced), isLive: false, userId: cached?.userId ?? null };
     }
@@ -1784,8 +1982,8 @@
   async function loadChat() {
     const channelName = channelInput.value.trim().toLowerCase();
     if (!channelName) {
-      statusMsg.textContent = "Ingresa un nombre de canal";
-      statusMsg.style.color = "#ff4444";
+      setStatus("Escribe el nombre de un canal", "error");
+      channelInput.focus();
       return;
     }
 
@@ -1795,8 +1993,7 @@
       try { result = await getChannelId(channelName); break; }
       catch (err) {
         const wait = Math.min(30, attempt * 3);
-        statusMsg.textContent = `No se pudo obtener el canal (${err.message}). Reintentando en ${wait}s...`;
-        statusMsg.style.color = "#ff4444";
+        setStatus(`No se pudo obtener el canal (${err.message}). Reintentando en ${wait}s...`, "error");
         await new Promise(r => setTimeout(r, wait * 1000));
       }
     }
@@ -1811,14 +2008,12 @@
     if (getUrlParams() !== null) {
       inputContainer.style.display = "none";
     } else {
-      statusMsg.textContent = result.isLive ? `🔴 EN VIVO: ${channelName}` : `⚫ OFFLINE: ${channelName}`;
-      statusMsg.style.color = result.isLive ? "#53fc18" : "#ffaa00";
-      generatedLink.value = generateLink(channelName);
-      linkContainer.style.display = "block";
-      channelInput.style.display = "none";
-      loadBtn.style.display = "none";
+      setStatus(result.isLive ? `● En vivo: ${channelName}` : `○ Offline: ${channelName}`, result.isLive ? "ok" : "warn");
+      refreshLink();
+      linkContainer.classList.add("visible");
+      loadBtn.textContent = "Cambiar canal";
     }
-    chatDiv.style.display = "flex";
+    chatDiv.classList.add("visible");
     chatDiv.innerHTML = "";
     messageIds.clear();
 
@@ -1836,9 +2031,9 @@
   // ============ WEBSOCKET (Pusher) ============
   let wsGen = 0, wsAttempt = 0, wsTimer = null, wsWatchdog = null, wsLastActivity = 0, wsActivityMs = 120000;
   let wsFatal = false, historyDone = false, pollTimer = null, pollFails = 0, pollOn = false, pollRunning = false, pollLast = 0, pollWatch = null;
-  const POLL_MS = Math.max(1000, parseInt(new URLSearchParams(location.search).get("poll") || "1500", 10) || 1500);
-  const WS_TRY = new URLSearchParams(location.search).has("ws");
-  const RELAY_MODE = ["localhost", "127.0.0.1"].includes(location.hostname);
+  const POLL_MS = intParam("poll", 1500, 1000, 30000);
+  const WS_TRY = URL_PARAMS.has("ws");
+  const RELAY_MODE = ["localhost", "127.0.0.1"].includes(location.hostname) && URL_PARAMS.get("relay") !== "0";
   const wsSend = (ws, obj) => { try { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); } catch {} };
 
   function connectWebSocket() {
@@ -1919,9 +2114,11 @@
     clearTimeout(pollTimer);
     pollRunning = true;
     const t0 = pollLast = Date.now();
+    const url = CHAT_URL;
     try {
       // "_" único: evita copias viejas en proxies/CDN
-      const data = await smartFetch(`${CHAT_URL}?_=${t0}`, 6000);
+      const data = await smartFetch(`${url}?_=${t0}`, 6000);
+      if (url !== CHAT_URL) { pollRunning = false; return; }   // cambiaron de canal mientras tanto
       const msgs = (data?.data?.messages || data?.messages || []).slice()
         .sort((a, b) => (Date.parse(a.created_at) || 0) - (Date.parse(b.created_at) || 0));
       msgs.forEach(m => {
@@ -1954,7 +2151,7 @@
   function handleKickEvent(event, data) {
     switch (event) {
       case "App\\Events\\ChatMessageEvent":
-        if (data?.sender) addMessage({ id: data.id, content: data.content, sender: data.sender, identity: data.sender.identity, created_at: data.created_at });
+        if (data?.sender) addMessage({ id: data.id, content: data.content, sender: data.sender, identity: data.sender.identity, created_at: data.created_at, metadata: data.metadata });
         break;
       case "App\\Events\\MessageDeletedEvent":
         if (data?.message?.id) removeMessages("id", data.message.id);
@@ -1971,10 +2168,23 @@
   // ============ MODO RELAY (tiempo real vía userscript + relay.js) ============
   // Kick (Centrifugo) solo deja conectar sockets con origen kick.com, así que el userscript
   // corre en tu pestaña de kick.com y reenvía los mensajes al relay local; aquí se reciben por SSE.
-  let relayES = null;
+  // Si el relay no está corriendo (no hay /events), cae a consulta periódica en vez de quedar mudo.
+  let relayES = null, relayOk = false;
+  function relayFallback() {
+    if (relayOk) return;
+    try { relayES?.close(); } catch {}
+    relayES = null;
+    wsFatal = true;
+    console.warn("Relay no disponible: usando consulta periódica");
+    if (historyDone) startPolling();
+  }
   function connectRelay() {
-    if (relayES || !window.EventSource) return;
+    if (!window.EventSource) return relayFallback();
+    if (relayES) return;
     relayES = new EventSource("/events");
+    const failTimer = setTimeout(relayFallback, 4000);
+    relayES.onopen = () => { relayOk = true; clearTimeout(failTimer); };
+    relayES.onerror = () => { if (!relayOk) { clearTimeout(failTimer); relayFallback(); } };
     relayES.onmessage = ev => {
       let batch; try { batch = JSON.parse(ev.data); } catch { return; }
       (Array.isArray(batch) ? batch : [batch]).forEach(it => {
@@ -1983,8 +2193,10 @@
     };
   }
 
+  // Antes reconectaba el WebSocket aunque el modo WS estuviera apagado (modo consulta),
+  // lo que abría un socket que fallaba y quedaba reintentando para siempre.
   window.addEventListener("online", () => {
-    if (CHATROOM_ID && (!kickWS || kickWS.readyState > 1)) { wsAttempt = 0; connectWebSocket(); }
+    if (WS_TRY && !wsFatal && CHATROOM_ID && (!kickWS || kickWS.readyState > 1)) { wsAttempt = 0; connectWebSocket(); }
   });
 
   // ============ HISTORIAL ============
@@ -1992,7 +2204,7 @@
   // que ya llegaron quedan abajo (antes el historial salía revuelto y la paginación pedía "before" del más NUEVO).
   async function fetchInitialMessages() {
     if (!CHAT_URL) return;
-    const pages = Math.max(0, Math.min(3, parseInt(new URLSearchParams(location.search).get("history") ?? "1", 10) || 0));
+    const pages = CFG.history;
     const all = [];
     let url = CHAT_URL;
 
@@ -2020,40 +2232,98 @@
 
   // Eventos
   copyLinkBtn.addEventListener("click", async () => {
-    await navigator.clipboard.writeText(generatedLink.value);
+    try { await navigator.clipboard.writeText(generatedLink.value); }
+    catch { generatedLink.select(); document.execCommand("copy"); }   // file:// o contexto no seguro
     copyLinkBtn.textContent = "Copiado ✓";
-    setTimeout(() => copyLinkBtn.textContent = "📋 Copiar", 1800);
+    setTimeout(() => copyLinkBtn.textContent = "Copiar", 1800);
   });
 
   openLinkBtn.addEventListener("click", () => window.open(generatedLink.value, "_blank"));
 
   loadBtn.addEventListener("click", loadChat);
-  channelInput.addEventListener("keypress", e => {
+  channelInput.addEventListener("keydown", e => {
     if (e.key === "Enter") loadChat();
   });
 
-  window.addEventListener("DOMContentLoaded", () => {
-    const param = getUrlParams();
-    if (param) {
-      channelInput.value = param;
-      loadChat();
-    }
-  });
 
-  // Font-size responsive al ancho real del contenedor (OBS, cualquier tamaño)
-  (function initResponsiveFont() {
-    const chatEl = document.getElementById("chat");
-    function updateFontSize(width) {
-      // 300px -> ~14px | 400px -> ~18px | 500px+ -> 22px max
-      const size = Math.min(26, Math.max(14, Math.round(width * 0.068)));
-      chatEl.style.fontSize = size + "px";
-    }
-    const ro = new ResizeObserver(entries => {
-      for (const entry of entries) updateFontSize(entry.contentRect.width);
-    });
-    ro.observe(chatEl);
-    updateFontSize(chatEl.getBoundingClientRect().width || window.innerWidth);
-  })();
+  // ============ OPCIONES DEL OVERLAY ============
+  // Cada cambio se aplica a la vista previa y actualiza el link al instante.
+  const optEls = {
+    max: document.getElementById("opt-max"),
+    hide: document.getElementById("opt-hide"),
+    size: document.getElementById("opt-size"),
+    history: document.getElementById("opt-history"),
+    anchor: document.getElementById("opt-anchor"),
+    nocmd: document.getElementById("opt-nocmd"),
+    nobots: document.getElementById("opt-nobots"),
+    paints: document.getElementById("opt-paints"),
+    ignore: document.getElementById("opt-ignore"),
+  };
+
+  function refreshLink() {
+    const ch = currentChannel || channelInput.value.trim().toLowerCase();
+    if (ch) generatedLink.value = generateLink(ch);
+  }
+
+  function applyLayoutOptions() {
+    chatDiv.classList.toggle("anchor-bottom", CFG.anchor);
+    updateFontSize(chatDiv.getBoundingClientRect().width || window.innerWidth);
+  }
+
+  function syncOptionInputs() {
+    optEls.max.value = CFG.max !== DEFAULT_CFG.max ? CFG.max : "";
+    optEls.hide.value = CFG.hide || "";
+    optEls.size.value = CFG.size || "";
+    optEls.history.value = CFG.history !== DEFAULT_CFG.history ? CFG.history : "";
+    optEls.anchor.checked = CFG.anchor;
+    optEls.nocmd.checked = CFG.nocmd;
+    optEls.nobots.checked = CFG.nobots;
+    optEls.paints.checked = CFG.paints;
+    optEls.ignore.value = [...CFG.ignore].join(", ");
+  }
+
+  function readOptionInputs() {
+    const num = (el, def, min, max) => {
+      const n = parseInt(el.value, 10);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
+    };
+    CFG.max = num(optEls.max, DEFAULT_CFG.max, 20, 500);
+    CFG.hide = num(optEls.hide, 0, 0, 3600);
+    CFG.size = num(optEls.size, 0, 0, 60);
+    CFG.history = num(optEls.history, DEFAULT_CFG.history, 0, 3);
+    CFG.anchor = optEls.anchor.checked;
+    CFG.nocmd = optEls.nocmd.checked;
+    CFG.nobots = optEls.nobots.checked;
+    CFG.paints = optEls.paints.checked;
+    CFG.ignore = new Set(parseList(optEls.ignore.value));
+    applyLayoutOptions();
+    trimChat();
+    refreshLink();
+  }
+
+  Object.values(optEls).forEach(el => el.addEventListener("input", readOptionInputs));
+
+  // Font-size responsive al ancho real del contenedor (OBS, cualquier tamaño); ?size= lo fija.
+  function updateFontSize(width) {
+    // 300px -> ~20px | 400px -> ~26px (tope) | mínimo 14px
+    const size = CFG.size || Math.min(26, Math.max(14, Math.round(width * 0.068)));
+    chatDiv.style.fontSize = size + "px";
+  }
+  new ResizeObserver(entries => {
+    for (const entry of entries) updateFontSize(entry.contentRect.width);
+  }).observe(chatDiv);
+
+  syncOptionInputs();
+  applyLayoutOptions();
+
+  // El script está al final del body: el DOM ya existe, no hace falta esperar DOMContentLoaded.
+  const initialChannel = getUrlParams();
+  if (initialChannel) {
+    channelInput.value = initialChannel;
+    loadChat();
+  } else {
+    channelInput.focus();
+  }
 </script>
 </body>
 </html>
