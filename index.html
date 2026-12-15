@@ -1673,7 +1673,7 @@
     if (!paint?.id) return null;
 
     const className = get7TVPaintClassName(paint.id);
-    const { backgroundLayers, hasImage, solidColor } = build7TVPaintBackgroundLayers(paint, base);
+    const { backgroundLayers, solidColor } = build7TVPaintBackgroundLayers(paint, base);
     const rich = backgroundLayers.length > 0;
     const prev = paintRules.get(className);
     if (prev?.rich && !rich) return { className, hasDirect: true };   // nunca empeorar una regla buena
@@ -1681,14 +1681,13 @@
     const filter = build7TVPaintFilter(paint);
     let declarations;
     if (rich) {
-      // Igual que la extensión oficial de 7TV: el fondo se recorta al texto, el color del nombre
-      // (currentColor) rellena lo transparente y las imágenes se repiten en mosaico sin
-      // recortarse. La altura del mosaico sigue a la del nombre, porque aquí la letra es más
-      // grande que en Twitch.
+      // Igual que la web oficial 7tv.app (API v4): el fondo se recorta al texto, el color del
+      // nombre (currentColor) rellena lo transparente y cada capa, imagen incluida, se ajusta
+      // al 100% x 100% del nombre (ni mosaico ni "cover", que dejaba letras sin pintar).
       declarations = [
         `background-image: ${backgroundLayers.join(", ")};`,
         `background-color: ${solidColor || "currentColor"};`,
-        hasImage ? "background-size: auto 100%; background-repeat: repeat; background-position: 0 0;" : "background-size: 100% 100%;",
+        "background-size: 100% 100%; background-position: 0 0; background-repeat: repeat;",
         "-webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;",
         filter && `filter: ${filter};`
       ].filter(Boolean).join(" ");
