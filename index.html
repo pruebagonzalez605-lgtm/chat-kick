@@ -156,6 +156,7 @@
       position: relative;
       line-height: inherit;
       vertical-align: baseline;
+      white-space: nowrap; /* partido en dos líneas, el paint se repartía entre ambas */
     }
 
     /* Paint aplicado directo al elemento (mismo método que 7database) */
@@ -1682,12 +1683,15 @@
     let declarations;
     if (rich) {
       // Igual que la web oficial 7tv.app (API v4): el fondo se recorta al texto, el color del
-      // nombre (currentColor) rellena lo transparente y cada capa, imagen incluida, se ajusta
-      // al 100% x 100% del nombre (ni mosaico ni "cover", que dejaba letras sin pintar).
+      // nombre (currentColor) rellena lo transparente y cada capa, imagen incluida, se estira
+      // a lo ancho del nombre. En alto, 7TV pinta sobre la caja de la fuente Inter (0,97em
+      // sobre la línea base y 0,24em debajo); aquí la caja es más alta (Baloo + alto de línea),
+      // así que el fondo se recoloca en esa misma franja. Si no, en los degradados verticales
+      // las letras solo recibían una parte (ej. "Haunting" salía todo rojo, sin el gris de abajo).
       declarations = [
         `background-image: ${backgroundLayers.join(", ")};`,
         `background-color: ${solidColor || "currentColor"};`,
-        "background-size: 100% 100%; background-position: 0 0; background-repeat: repeat;",
+        "background-size: 100% 1.21em; background-position: 0 calc(var(--name-baseline, 0.75em) - 0.97em); background-repeat: no-repeat;",
         "-webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;",
         filter && `filter: ${filter};`
       ].filter(Boolean).join(" ");
@@ -2127,12 +2131,30 @@
     updateFontSize(chatDiv.getBoundingClientRect().width || window.innerWidth);
   }
 
+  // Mide dónde cae la línea base dentro de la caja del nombre (depende de la fuente y del
+  // tamaño). Los paints usan esa medida para pintar la misma franja que 7TV.
+  function calibrateNameBaseline() {
+    if (!chatDiv.offsetWidth) return;   // chat oculto: se mide cuando aparezca
+    const host = document.createElement("div");
+    host.className = "msg";
+    host.style.cssText = "position:absolute;visibility:hidden;animation:none";
+    host.innerHTML = '<span class="user"><span class="username-text">Hg_<span style="display:inline-block;width:0;height:0"></span></span></span>';
+    chatDiv.appendChild(host);
+    const name = host.querySelector(".username-text");
+    const baseline = name.lastElementChild.getBoundingClientRect().top - name.getBoundingClientRect().top;
+    host.remove();
+    if (baseline > 0) chatDiv.style.setProperty("--name-baseline", `${baseline.toFixed(2)}px`);
+  }
+
   // Font-size responsive al ancho real del contenedor (OBS, cualquier tamaño); ?size= lo fija.
   function updateFontSize(width) {
     // 300px -> ~20px | 400px -> ~26px (tope) | mínimo 14px
     const size = CFG.size || Math.min(26, Math.max(14, Math.round(width * 0.068)));
     chatDiv.style.fontSize = size + "px";
+    calibrateNameBaseline();
   }
+  document.fonts?.ready.then(calibrateNameBaseline);
+  document.fonts?.addEventListener?.("loadingdone", calibrateNameBaseline);
   new ResizeObserver(entries => {
     for (const entry of entries) updateFontSize(entry.contentRect.width);
   }).observe(chatDiv);
